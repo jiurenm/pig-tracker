@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,9 +10,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     database_url: str = "sqlite:///data/pig_tracker.db"
     yolo_model: str = "yolov8n.pt"
-    detection_confidence: float = 0.35
-    reid_match_threshold: float = 0.78
-    reid_ambiguity_margin: float = 0.05
+    detection_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
+    reid_match_threshold: float = Field(default=0.78, ge=0.0, le=1.0)
+    reid_ambiguity_margin: float = Field(default=0.05, ge=0.0, le=1.0)
 
     @property
     def upload_dir(self) -> Path:

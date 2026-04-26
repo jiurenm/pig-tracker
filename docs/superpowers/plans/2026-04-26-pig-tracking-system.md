@@ -55,7 +55,9 @@ def test_settings_create_storage_directories(tmp_path: Path) -> None:
     settings.ensure_directories()
 
     assert settings.upload_dir == tmp_path / "data" / "uploads"
+    assert settings.upload_dir.exists()
     assert settings.crop_dir.exists()
+    assert settings.clip_dir.exists()
     assert settings.export_dir.exists()
     assert settings.model_dir.exists()
 ```
@@ -79,23 +81,27 @@ name = "pig-tracker"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-  "fastapi>=0.110",
-  "jinja2>=3.1",
-  "numpy>=1.26",
-  "opencv-python>=4.9",
-  "pandas>=2.2",
   "pydantic-settings>=2.2",
-  "python-multipart>=0.0.9",
-  "sqlmodel>=0.0.16",
-  "ultralytics>=8.2",
-  "uvicorn[standard]>=0.29",
 ]
 
 [project.optional-dependencies]
+api = [
+  "fastapi>=0.110",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "sqlmodel>=0.0.16",
+  "uvicorn[standard]>=0.29",
+]
 dev = [
   "httpx>=0.27",
   "pytest>=8.1",
   "pytest-cov>=5.0",
+]
+vision = [
+  "numpy>=1.26",
+  "opencv-python>=4.9",
+  "pandas>=2.2",
+  "ultralytics>=8.2",
 ]
 
 [tool.setuptools.packages.find]
@@ -117,6 +123,7 @@ __version__ = "0.1.0"
 # src/pig_tracker/config.py
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -126,9 +133,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     database_url: str = "sqlite:///data/pig_tracker.db"
     yolo_model: str = "yolov8n.pt"
-    detection_confidence: float = 0.35
-    reid_match_threshold: float = 0.78
-    reid_ambiguity_margin: float = 0.05
+    detection_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
+    reid_match_threshold: float = Field(default=0.78, ge=0.0, le=1.0)
+    reid_ambiguity_margin: float = Field(default=0.05, ge=0.0, le=1.0)
 
     @property
     def upload_dir(self) -> Path:
@@ -164,9 +171,14 @@ Offline-first pig tracking system using YOLOv8, BoT-SORT style tracking, reviewa
 ## Local setup
 
 ```bash
-python -m pip install -e ".[dev]"
-pytest -q
-uvicorn pig_tracker.api:create_app --factory --reload
+python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[dev]"
+python -m pytest -q
+```
+
+The API server command will be available after the FastAPI task is implemented. For the full system later, install API and vision dependencies with:
+
+```bash
+python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[dev,api,vision]"
 ```
 ````
 
@@ -1659,7 +1671,7 @@ Expected: PASS.
 ## Verified smoke workflow
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[dev,api,vision]"
 pytest -q
 uvicorn pig_tracker.api:create_app --factory --reload
 ```

@@ -5,7 +5,12 @@ Offline-first pig tracking system using YOLOv8, BoT-SORT style tracking, reviewa
 ## Local setup
 
 ```bash
-python -m pip install -e ".[dev]"
-pytest -q
-uvicorn pig_tracker.api:create_app --factory --reload
+python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[dev]"
+python -m pytest -q
+```
+
+The API server command will be available after the FastAPI task is implemented. For the full system later, install API and vision dependencies with:
+
+```bash
+python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[dev,api,vision]"
 ```
