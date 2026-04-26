@@ -6,7 +6,7 @@ from typing import Any
 import cv2
 from sqlmodel import Session, select
 
-from pig_tracker.models import Tracklet, Video
+from pig_tracker.models import Pig, Tracklet, Video
 from pig_tracker.storage import LocalStorage
 
 
@@ -69,13 +69,14 @@ class ExportService:
                 raise ValueError(f"could not create annotated video: {output_path}")
 
             points_by_frame = self._points_by_frame(session, video_id)
+            labels_by_tracklet = self._labels_by_tracklet(session, video_id)
             frame_index = 0
             while True:
                 ok, frame = capture.read()
                 if not ok:
                     break
 
-                for short_track_id, point in points_by_frame.get(frame_index, []):
+                for tracklet_id, short_track_id, point in points_by_frame.get(frame_index, []):
                     x1 = int(round(float(point["x1"])))
                     y1 = int(round(float(point["y1"])))
                     x2 = int(round(float(point["x2"])))
@@ -83,7 +84,7 @@ class ExportService:
                     cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
                     cv2.putText(
                         frame,
-                        f"Track {short_track_id}",
+                        labels_by_tracklet.get(tracklet_id, f"Track {short_track_id}"),
                         (x1, max(0, y1 - 5)),
                         cv2.FONT_HERSHEY_SIMPLEX,
                         0.45,
@@ -110,15 +111,27 @@ class ExportService:
             )
         )
 
-    def _points_by_frame(self, session: Session, video_id: int) -> dict[int, list[tuple[int, dict[str, Any]]]]:
-        points_by_frame: dict[int, list[tuple[int, dict[str, Any]]]] = {}
+    def _labels_by_tracklet(self, session: Session, video_id: int) -> dict[int, str]:
+        labels: dict[int, str] = {}
         for tracklet in self._tracklets_for_video(session, video_id):
-            if tracklet.trajectory_json_path is None:
+            if tracklet.id is None or tracklet.assigned_pig_id is None:
+                continue
+
+            pig = session.get(Pig, tracklet.assigned_pig_id)
+            if pig is not None:
+                labels[tracklet.id] = pig.name
+
+        return labels
+
+    def _points_by_frame(self, session: Session, video_id: int) -> dict[int, list[tuple[int, int, dict[str, Any]]]]:
+        points_by_frame: dict[int, list[tuple[int, int, dict[str, Any]]]] = {}
+        for tracklet in self._tracklets_for_video(session, video_id):
+            if tracklet.id is None or tracklet.trajectory_json_path is None:
                 continue
 
             for point in self._load_points(tracklet):
                 frame_index = int(point["frame_index"])
-                points_by_frame.setdefault(frame_index, []).append((tracklet.short_track_id, point))
+                points_by_frame.setdefault(frame_index, []).append((tracklet.id, tracklet.short_track_id, point))
 
         return points_by_frame
 

@@ -26,7 +26,16 @@ The commands above use the Tsinghua PyPI mirror, which is the verified local smo
 2. Upload AVI source videos through the API.
 3. Run processing to create reviewable tracklets.
 4. Review and confirm tracklets with stable pig names such as `Pig_001`.
-5. Use reviewed samples to improve ReID quality over time.
+5. Export an annotated video with boxes and confirmed pig names.
+6. Use reviewed samples to improve ReID quality over time.
+
+Export an annotated video after processing:
+
+```bash
+pig-tracker export-video 1 --data-dir data
+```
+
+The command writes `data/exports/1/annotated.mp4`. Confirmed tracklets are labeled with pig names such as `Pig_001`; unconfirmed tracklets fall back to labels such as `Track 7`.
 
 API docs are available at `http://127.0.0.1:8000/docs` when the API server is running. The review UI is available at `http://127.0.0.1:8000/review/tracklets`.
 

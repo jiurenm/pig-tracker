@@ -54,3 +54,25 @@ def process(
 
     with Session(engine) as session:
         processor.process(session, video_id)
+
+
+@app.command()
+def export_video(
+    video_id: int,
+    data_dir: Path = Path("data"),
+) -> None:
+    from sqlmodel import Session
+
+    from pig_tracker.db import create_db_and_tables, engine_from_settings
+    from pig_tracker.exports import ExportService
+    from pig_tracker.storage import LocalStorage
+
+    settings = settings_for_data_dir(data_dir)
+    engine = engine_from_settings(settings)
+    create_db_and_tables(engine)
+    storage = LocalStorage(settings)
+
+    with Session(engine) as session:
+        output_path = ExportService(storage).export_annotated_video(session, video_id)
+
+    typer.echo(str(output_path))

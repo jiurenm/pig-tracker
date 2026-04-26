@@ -10,7 +10,7 @@ from sqlmodel import Session
 from pig_tracker.config import Settings
 from pig_tracker.db import create_db_and_tables, make_engine
 from pig_tracker.exports import ExportService
-from pig_tracker.models import Tracklet, Video
+from pig_tracker.models import Pig, Tracklet, Video
 from pig_tracker.storage import LocalStorage
 
 
@@ -108,6 +108,38 @@ def test_export_annotated_video(tmp_path: Path) -> None:
 
     assert output_path.exists()
     assert output_path.stat().st_size > 0
+
+
+def test_export_annotated_video_uses_confirmed_pig_name_labels(tmp_path: Path) -> None:
+    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    create_db_and_tables(engine)
+    storage = LocalStorage(Settings(data_dir=tmp_path / "data"))
+    trajectory_path = tmp_path / "tracklet-7.json"
+    write_trajectory(trajectory_path)
+
+    with Session(engine) as session:
+        video = Video(filename="pen-a.avi", original_path=str(tmp_path / "pen-a.avi"))
+        pig = Pig(name="Pig_001")
+        session.add(video)
+        session.add(pig)
+        session.commit()
+        session.refresh(video)
+        session.refresh(pig)
+
+        tracklet = Tracklet(
+            video_id=video.id,
+            short_track_id=7,
+            start_frame=0,
+            end_frame=0,
+            assigned_pig_id=pig.id,
+            trajectory_json_path=str(trajectory_path),
+        )
+        session.add(tracklet)
+        session.commit()
+
+        labels = ExportService(storage)._labels_by_tracklet(session, video.id)
+
+    assert labels[tracklet.id] == "Pig_001"
 
 
 def test_export_tracklets_csv_raises_for_missing_trajectory_file(tmp_path: Path) -> None:

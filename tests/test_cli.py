@@ -28,6 +28,16 @@ def test_cli_exposes_process_subcommand() -> None:
     assert "VIDEO_ID" in result.output
 
 
+def test_cli_exposes_export_video_subcommand() -> None:
+    command = get_command(app)
+
+    assert "export-video" in getattr(command, "commands", {})
+
+    result = runner.invoke(app, ["export-video", "--help"])
+    assert result.exit_code == 0
+    assert "VIDEO_ID" in result.output
+
+
 def test_cli_module_import_does_not_require_processing_dependencies(monkeypatch, tmp_path) -> None:
     real_import = builtins.__import__
 
