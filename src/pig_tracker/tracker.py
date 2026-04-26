@@ -108,6 +108,8 @@ class BoTSORTTracker:
     def update(self, frame: np.ndarray, detections: list[Detection]) -> list[TrackPoint]:
         if self._fallback is not None or self._model is None:
             return (self._fallback or SimpleIoUTracker()).update(frame, detections)
+        if not detections:
+            return []
 
         results = self._model.track(frame, persist=True, tracker="botsort.yaml", verbose=False)
         if not results:
@@ -117,7 +119,7 @@ class BoTSORTTracker:
         if boxes is None or getattr(boxes, "id", None) is None:
             return []
 
-        frame_index = detections[0].frame_index if detections else 0
+        frame_index = detections[0].frame_index
         track_points: list[TrackPoint] = []
         for xyxy, confidence, track_id in zip(
             _to_list(boxes.xyxy),
