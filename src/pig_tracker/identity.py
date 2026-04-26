@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Mapping, Sequence
 
 import numpy as np
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from pig_tracker.domain import ReviewStatus
@@ -61,6 +62,7 @@ class IdentityService:
             (pig_id, _cosine_similarity(embedding, candidate))
             for pig_id, candidate in feature_bank.items()
         ]
+        scores = [(pig_id, score) for pig_id, score in scores if np.isfinite(score)]
         if not scores:
             return None
 
@@ -76,6 +78,38 @@ class IdentityService:
             ambiguous=(best_score - second_score) < self.ambiguity_margin,
         )
 
+    def register_reid_model(self, session: Session, version: str, sample_count: int) -> ReIDModelVersion:
+        clean_version = _require_non_empty(version, "version")
+        existing = session.exec(select(ReIDModelVersion).where(ReIDModelVersion.version == clean_version)).first()
+        if existing is not None:
+            raise ValueError(f"reid model version already exists: {clean_version}")
+
+        artifact_path = self.storage.model_artifact_path(clean_version)
+        model = ReIDModelVersion(
+            version=clean_version,
+            artifact_path=str(artifact_path),
+            training_sample_count=sample_count,
+        )
+        session.add(model)
+        try:
+            session.commit()
+        except SQLAlchemyError:
+            session.rollback()
+            raise
+
+        artifact_path.write_text(
+            json.dumps(
+                {
+                    "version": clean_version,
+                    "training_sample_count": sample_count,
+                },
+                sort_keys=True,
+            ),
+            encoding="utf-8",
+        )
+        session.refresh(model)
+        return model
+
 
 def register_reid_model(
     session: Session,
@@ -83,28 +117,7 @@ def register_reid_model(
     version: str,
     sample_count: int,
 ) -> ReIDModelVersion:
-    clean_version = _require_non_empty(version, "version")
-    artifact_path = storage.model_artifact_path(clean_version)
-    artifact_path.write_text(
-        json.dumps(
-            {
-                "version": clean_version,
-                "training_sample_count": sample_count,
-            },
-            sort_keys=True,
-        ),
-        encoding="utf-8",
-    )
-
-    model = ReIDModelVersion(
-        version=clean_version,
-        artifact_path=str(artifact_path),
-        training_sample_count=sample_count,
-    )
-    session.add(model)
-    session.commit()
-    session.refresh(model)
-    return model
+    return IdentityService(storage).register_reid_model(session, version, sample_count)
 
 
 def _get_tracklet(session: Session, tracklet_id: int) -> Tracklet:
@@ -125,6 +138,7 @@ def _cosine_similarity(first: Sequence[float] | np.ndarray, second: Sequence[flo
     first_vector = np.asarray(first, dtype=float)
     second_vector = np.asarray(second, dtype=float)
     denominator = np.linalg.norm(first_vector) * np.linalg.norm(second_vector)
-    if denominator == 0:
+    if not np.isfinite(denominator) or denominator == 0:
         return 0.0
-    return float(np.dot(first_vector, second_vector) / denominator)
+    score = float(np.dot(first_vector, second_vector) / denominator)
+    return score if np.isfinite(score) else float("nan")
