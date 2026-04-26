@@ -8,6 +8,8 @@
 
 **Tech Stack:** Python 3.11+, FastAPI, SQLModel, SQLite, OpenCV, Ultralytics YOLOv8, pytest, httpx, Jinja2 templates, local filesystem storage.
 
+**Input Video Format:** The first implementation must accept AVI uploads as the primary user format. Tests may still use MP4 when OpenCV codec support is more portable, but API, storage, and documentation must not restrict uploads to MP4.
+
 ---
 
 ## File Structure
@@ -157,7 +159,7 @@ class Settings(BaseSettings):
 # README.md
 # Pig Tracker
 
-Offline-first pig tracking system using YOLOv8, BoT-SORT style tracking, reviewable tracklets, and a Pig ReID training loop.
+Offline-first pig tracking system using YOLOv8, BoT-SORT style tracking, reviewable tracklets, and a Pig ReID training loop. AVI input videos are supported.
 
 ## Local setup
 
