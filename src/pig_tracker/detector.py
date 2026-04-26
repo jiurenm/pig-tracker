@@ -43,12 +43,17 @@ class FakeDetector:
 
 
 class YOLOv8Detector:
-    def __init__(self, model_path: str, confidence_threshold: float = 0.35, class_id: int = 0) -> None:
+    def __init__(
+        self,
+        model_path: str,
+        confidence_threshold: float = 0.35,
+        class_ids: set[int] | None = None,
+    ) -> None:
         from ultralytics import YOLO
 
         self._model = YOLO(model_path)
         self._confidence_threshold = confidence_threshold
-        self._class_id = class_id
+        self._class_ids = class_ids
 
     def detect(self, frame: np.ndarray, frame_index: int) -> list[Detection]:
         results = self._model(frame, verbose=False)
@@ -70,7 +75,7 @@ class YOLOv8Detector:
             class_id_value = int(class_id)
             if confidence_value < self._confidence_threshold:
                 continue
-            if class_id_value != self._class_id:
+            if self._class_ids is not None and class_id_value not in self._class_ids:
                 continue
 
             x1, y1, x2, y2 = xyxy
