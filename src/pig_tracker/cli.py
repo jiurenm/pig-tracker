@@ -7,6 +7,11 @@ from pig_tracker.config import Settings
 app = typer.Typer(help="Pig tracking processing tools.")
 
 
+@app.callback()
+def main() -> None:
+    """Pig tracking command line interface."""
+
+
 def settings_for_data_dir(data_dir: Path) -> Settings:
     return Settings(data_dir=data_dir, database_url=f"sqlite:///{data_dir / 'pig_tracker.db'}")
 

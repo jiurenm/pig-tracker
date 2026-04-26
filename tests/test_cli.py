@@ -3,14 +3,29 @@ import importlib
 import sys
 
 import pytest
+from typer.main import get_command
+from typer.testing import CliRunner
 
-from pig_tracker.cli import build_processor
+from pig_tracker.cli import app, build_processor
+
+
+runner = CliRunner()
 
 
 def test_build_processor_uses_fake_components_for_tests(tmp_path) -> None:
     processor = build_processor(data_dir=tmp_path, use_fake=True)
 
     assert processor.detector.__class__.__name__ == "FakeDetector"
+
+
+def test_cli_exposes_process_subcommand() -> None:
+    command = get_command(app)
+
+    assert "process" in getattr(command, "commands", {})
+
+    result = runner.invoke(app, ["process", "--help"])
+    assert result.exit_code == 0
+    assert "VIDEO_ID" in result.output
 
 
 def test_cli_module_import_does_not_require_processing_dependencies(monkeypatch, tmp_path) -> None:
