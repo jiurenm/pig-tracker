@@ -89,6 +89,20 @@ def test_duplicate_reid_version_does_not_overwrite_artifact(tmp_path: Path) -> N
         assert session.exec(select(ReIDModelVersion)).one().training_sample_count == 12
 
 
+def test_reid_version_rejects_existing_artifact_path(tmp_path: Path) -> None:
+    storage = make_storage(tmp_path)
+
+    with make_session(tmp_path) as session:
+        service = IdentityService(storage)
+        first = service.register_reid_model(session, version="reid-001", sample_count=12)
+        original_text = Path(first.artifact_path).read_text(encoding="utf-8")
+
+        with pytest.raises(ValueError, match="artifact already exists"):
+            service.register_reid_model(session, version="nested/reid-001", sample_count=99)
+
+        assert Path(first.artifact_path).read_text(encoding="utf-8") == original_text
+
+
 def test_match_embedding_respects_threshold_and_ambiguity(tmp_path: Path) -> None:
     service = IdentityService(make_storage(tmp_path), match_threshold=0.78, ambiguity_margin=0.05)
 
@@ -122,8 +136,9 @@ def test_match_embedding_respects_threshold_and_ambiguity(tmp_path: Path) -> Non
 
 
 def test_match_embedding_rejects_empty_bank_and_non_finite_scores(tmp_path: Path) -> None:
-    service = IdentityService(make_storage(tmp_path))
+    service = IdentityService(make_storage(tmp_path), match_threshold=0.0)
 
     assert service.match_embedding(np.array([1.0, 0.0]), {}) is None
+    assert service.match_embedding(np.array([1.0, 0.0]), {1: np.array([0.0, 1.0])}) is None
     assert service.match_embedding(np.array([np.nan, 0.0]), {1: np.array([1.0, 0.0])}) is None
     assert service.match_embedding(np.array([1.0, 0.0]), {1: np.array([np.nan, 0.0])}) is None

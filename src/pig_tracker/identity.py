@@ -62,7 +62,7 @@ class IdentityService:
             (pig_id, _cosine_similarity(embedding, candidate))
             for pig_id, candidate in feature_bank.items()
         ]
-        scores = [(pig_id, score) for pig_id, score in scores if np.isfinite(score)]
+        scores = [(pig_id, score) for pig_id, score in scores if np.isfinite(score) and score > 0.0]
         if not scores:
             return None
 
@@ -85,6 +85,9 @@ class IdentityService:
             raise ValueError(f"reid model version already exists: {clean_version}")
 
         artifact_path = self.storage.model_artifact_path(clean_version)
+        if artifact_path.exists():
+            raise ValueError(f"reid model artifact already exists: {artifact_path}")
+
         model = ReIDModelVersion(
             version=clean_version,
             artifact_path=str(artifact_path),
