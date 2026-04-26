@@ -24,7 +24,7 @@ dev = [
   "pytest-cov>=5.0",
 ]
 vision = [
-  "numpy>=1.26",
+  "numpy>=1.26,<2.3",
   "opencv-python>=4.9",
   "pandas>=2.2",
   "ultralytics>=8.2",
