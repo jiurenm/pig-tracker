@@ -12,11 +12,22 @@ class Detector(Protocol):
 
 class FakeDetector:
     def __init__(self, detections: list[Detection] | None = None) -> None:
-        self._detections = detections or [
-            Detection(frame_index=0, x1=10.0, y1=10.0, x2=50.0, y2=50.0, confidence=0.9, class_id=0)
-        ]
+        self._detections = detections
 
     def detect(self, frame: np.ndarray, frame_index: int) -> list[Detection]:
+        if self._detections is None:
+            height, width = frame.shape[:2]
+            return [
+                Detection(
+                    frame_index=frame_index,
+                    x1=width * 0.25,
+                    y1=height * 0.25,
+                    x2=width * 0.75,
+                    y2=height * 0.75,
+                    confidence=0.9,
+                    class_id=0,
+                )
+            ]
         return [
             Detection(
                 frame_index=frame_index,
@@ -32,7 +43,7 @@ class FakeDetector:
 
 
 class YOLOv8Detector:
-    def __init__(self, model_path: str, confidence_threshold: float = 0.25, class_id: int | None = None) -> None:
+    def __init__(self, model_path: str, confidence_threshold: float = 0.35, class_id: int = 0) -> None:
         from ultralytics import YOLO
 
         self._model = YOLO(model_path)
@@ -59,7 +70,7 @@ class YOLOv8Detector:
             class_id_value = int(class_id)
             if confidence_value < self._confidence_threshold:
                 continue
-            if self._class_id is not None and class_id_value != self._class_id:
+            if class_id_value != self._class_id:
                 continue
 
             x1, y1, x2, y2 = xyxy
