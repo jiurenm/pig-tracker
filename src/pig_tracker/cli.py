@@ -1,0 +1,48 @@
+from pathlib import Path
+
+import typer
+from sqlmodel import Session
+
+from pig_tracker.config import Settings
+from pig_tracker.db import create_db_and_tables, engine_from_settings
+from pig_tracker.detector import FakeDetector
+from pig_tracker.pipeline import VideoProcessor
+from pig_tracker.storage import LocalStorage
+from pig_tracker.tracker import BoTSORTTracker, SimpleIoUTracker
+
+app = typer.Typer(help="Pig tracking processing tools.")
+
+
+def settings_for_data_dir(data_dir: Path) -> Settings:
+    return Settings(data_dir=data_dir, database_url=f"sqlite:///{data_dir / 'pig_tracker.db'}")
+
+
+def build_processor(data_dir: Path, use_fake: bool = False) -> VideoProcessor:
+    settings = settings_for_data_dir(data_dir)
+    storage = LocalStorage(settings)
+
+    if use_fake:
+        detector = FakeDetector()
+        tracker = SimpleIoUTracker()
+    else:
+        from pig_tracker.detector import YOLOv8Detector
+
+        detector = YOLOv8Detector(settings.yolo_model, settings.detection_confidence)
+        tracker = BoTSORTTracker()
+
+    return VideoProcessor(detector, tracker, storage)
+
+
+@app.command()
+def process(
+    video_id: int,
+    data_dir: Path = Path("data"),
+    fake: bool = False,
+) -> None:
+    settings = settings_for_data_dir(data_dir)
+    engine = engine_from_settings(settings)
+    create_db_and_tables(engine)
+    processor = build_processor(data_dir=data_dir, use_fake=fake)
+
+    with Session(engine) as session:
+        processor.process(session, video_id)
