@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
@@ -32,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.storage = storage
     app.state.engine = engine
     app.state.identity = identity
+    templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
     async def session_dependency():
         with Session(engine) as session:
@@ -89,6 +92,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         return _dump(tracklet)
+
+    @app.get("/review/tracklets")
+    async def review_tracklets(request: Request, session: Session = Depends(session_dependency)):
+        tracklets = session.exec(select(Tracklet)).all()
+        return templates.TemplateResponse(
+            request,
+            "tracklets.html",
+            {"tracklets": tracklets},
+        )
+
+    @app.post("/tracklets/{tracklet_id}/confirm-form")
+    async def confirm_tracklet_form(
+        tracklet_id: int,
+        pig_name: str = Form(...),
+        session: Session = Depends(session_dependency),
+    ):
+        try:
+            identity.confirm_tracklet(session, tracklet_id, pig_name)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        return RedirectResponse("/review/tracklets", status_code=status.HTTP_303_SEE_OTHER)
 
     def create_test_tracklet(video_id: int, short_track_id: int) -> Tracklet:
         return _create_test_tracklet(engine, video_id, short_track_id)

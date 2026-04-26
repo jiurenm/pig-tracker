@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Tracklet Review</title>
+  </head>
+  <body>
+    <h1>Tracklet Review</h1>
+    {% for tracklet in tracklets %}
+      <section>
+        <h2>Tracklet {{ tracklet.id }}</h2>
+        <p>Short track ID: {{ tracklet.short_track_id }}</p>
+        <p>Status: {{ tracklet.review_status }}</p>
+        <form method="post" action="/tracklets/{{ tracklet.id }}/confirm-form">
+          <label>Pig name <input name="pig_name" value="Pig_001"></label>
+          <button type="submit">Confirm</button>
+        </form>
+      </section>
+    {% endfor %}
+  </body>
+</html>
